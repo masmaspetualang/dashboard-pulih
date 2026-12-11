@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { alerts } from "../../lib/alerts";
 import { supabase } from "../../lib/supabase";
 import { Brand } from "../layout/Brand";
 
-export function SignInPage() {
+export function SignInPage({
+  loginError,
+  onLoginErrorShown,
+}: {
+  loginError?: string | null;
+  onLoginErrorShown?: () => void;
+} = {}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (!loginError) return;
+    void alerts.loginError(loginError).then(() => onLoginErrorShown?.());
+  }, [loginError, onLoginErrorShown]);
   const mutation = useMutation({
     mutationFn: async () => {
       if (!supabase) throw new Error("Environment Supabase belum diatur.");
@@ -17,7 +27,7 @@ export function SignInPage() {
       if (error) throw error;
     },
     onError: (error: Error) => {
-      void alerts.error(error);
+      void alerts.loginError(error.message);
     },
   });
 

@@ -40,6 +40,14 @@ export const alerts = {
             : "Terjadi kesalahan. Coba kembali.",
       confirmButtonText: "Tutup",
     }),
+  loginError: (message: string) =>
+    Swal.fire({
+      ...themeColors(),
+      icon: "error",
+      title: "Login gagal",
+      text: message,
+      confirmButtonText: "Tutup",
+    }),
   confirmDelete: async (label: string) => {
     const result = await Swal.fire({
       ...themeColors(),

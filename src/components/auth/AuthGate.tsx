@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
-import { FiShield } from "react-icons/fi";
 import { queryClient } from "../../app/queryClient";
 import { supabase } from "../../lib/supabase";
 import type { Profile } from "../../types/models";
 import { DashboardLayout } from "../layout/DashboardLayout";
-import { Brand } from "../layout/Brand";
 import { SignInPage } from "./SignInPage";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const clearLoginError = useCallback(() => setLoginError(null), []);
   const [dark, setDark] = useState(
     () => localStorage.getItem("pulih-theme") === "dark",
   );
@@ -49,39 +49,45 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return data as Pick<Profile, "id" | "full_name" | "email" | "role">;
     },
   });
+  const hasAdminAccess = !!profile.data && ["admin", "superadmin"].includes(profile.data.role);
+  const shouldRejectSession = !!session && !profile.isLoading && (profile.isError || !hasAdminAccess);
+
+  useEffect(() => {
+    if (!shouldRejectSession || !supabase) return;
+    const message =
+      profile.isError || !profile.data
+        ? "Akun tidak dapat diverifikasi. Silakan coba lagi atau hubungi administrator."
+        : "Akun ini tidak memiliki izin untuk masuk ke dashboard admin.";
+    void supabase.auth.signOut().then(({ error }) => {
+      if (error) console.error("Failed to sign out account without admin access:", error.message);
+      setLoginError(message);
+    });
+  }, [profile.data, profile.isError, shouldRejectSession]);
+
   if (!authLoaded)
     return (
       <div className="splash">
         <PyramidLoader />
       </div>
     );
-  if (!session) return <SignInPage />;
+  if (!session) return <SignInPage loginError={loginError} onLoginErrorShown={clearLoginError} />;
   if (profile.isLoading)
     return (
       <div className="splash">
         <PyramidLoader />
       </div>
     );
-  if (
-    profile.isError ||
-    !profile.data ||
-    !["admin", "superadmin"].includes(profile.data.role)
-  )
+  if (shouldRejectSession)
     return (
-      <main className="login-shell">
-        <section className="login-card denied">
-          <Brand />
-          <FiShield />
-          <h1>Akses tidak tersedia</h1>
-          <p>Akun ini tidak memiliki peran admin.</p>
-          <button
-            className="secondary wide"
-            onClick={() => void supabase?.auth.signOut()}
-          >
-            Keluar
-          </button>
-        </section>
-      </main>
+      <div className="splash">
+        <PyramidLoader />
+      </div>
+    );
+  if (!profile.data)
+    return (
+      <div className="splash">
+        <PyramidLoader />
+      </div>
     );
   return (
     <DashboardLayout
